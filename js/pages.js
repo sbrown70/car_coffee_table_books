@@ -38,22 +38,48 @@ function houseCredits(c) {
 
 const SPEC_LABELS = { production: "Production", engine: "Engine", layout: "Layout", body_style: "Body" };
 
+const SPEC_MAX = 110;
+
+// A long list stops after its last whole item, never mid-word. Commas inside brackets or numbers do not count.
+function clip(value) {
+  const s = value.replace(/\s+([;,])/g, "$1").replace(/:\s*[;,]/g, ":");
+  if (s.length <= SPEC_MAX) return s;
+  let depth = 0;
+  let cut = -1;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "(") depth++;
+    else if (s[i] === ")") depth--;
+    else if (depth <= 0 && (s[i] === ";" || s[i] === ",") && s[i + 1] === " ") {
+      // When even the first item runs past the limit, keep all of it.
+      if (i > SPEC_MAX && cut >= 0) break;
+      cut = i;
+      if (i > SPEC_MAX) break;
+    }
+  }
+  return cut < 0 ? s : `${s.slice(0, cut)}\u00a0…`;
+}
+
 function specs(c, limit = 4) {
   const rows = Object.entries(SPEC_LABELS).filter(([k]) => c.specs[k]).slice(0, limit)
-    .map(([k, label]) => `<div><dt>${label}</dt><dd>${esc(c.specs[k].length > 110 ? `${c.specs[k].slice(0, 107)}...` : c.specs[k])}</dd></div>`);
+    .map(([k, label]) => `<div><dt>${label}</dt><dd>${esc(clip(c.specs[k]))}</dd></div>`);
   return rows.length ? `<dl class="specs">${rows.join("")}</dl>` : "";
 }
 
+// A row appears only when there is a figure or a note to report.
 function signals(c) {
   const a = c.attention;
-  const today = a && a.views_12mo != null
-    ? `${a.views_12mo.toLocaleString("en-US")} English Wikipedia views in 12 months, ${a.language_editions} language editions`
-    : "No figure: this car shares its article with a wider model";
-  return `<dl class="signals"><div><dt>Attention today</dt><dd>${today}</dd></div><div><dt>Collectors today</dt><dd>${c.nuggets.some((n) => n.kind === "collector") ? "See the note on this page" : "No sourced figure yet"}</dd></div></dl>`;
+  const rows = [];
+  if (a && a.views_12mo != null) rows.push(["Attention today", `${a.views_12mo.toLocaleString("en-US")} English Wikipedia views in 12 months, ${a.language_editions} language editions`]);
+  if (c.nuggets.some((n) => n.kind === "collector")) rows.push(["Collectors today", "See the note on this page"]);
+  return rows.length ? `<dl class="signals">${rows.map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join("")}</dl>` : "";
 }
 
 function nuggets(c, limit = 2) {
-  return c.nuggets.slice(0, limit).map((n) => `<aside class="nugget"><span class="nugget-kind">${esc(n.kind)}</span><p>${esc(n.text)}</p>${n.cited ? "" : '<p class="uncited">Uncited in the source article</p>'}</aside>`).join("");
+  // The collector note goes first among equals, since a row on the page points to it.
+  const picked = c.nuggets.slice(0, limit);
+  const collector = c.nuggets.find((n) => n.kind === "collector");
+  if (collector && !picked.includes(collector)) picked[picked.length - 1] = collector;
+  return picked.map((n) => `<aside class="nugget"><span class="nugget-kind">${esc(n.kind)}</span><p>${esc(n.text)}</p>${n.cited ? "" : '<p class="uncited">Uncited in the source article</p>'}</aside>`).join("");
 }
 
 function sourceLine(c) {
@@ -156,7 +182,7 @@ export function buildPages(title, chapters, introText, count) {
   const heroCar = chapters.flatMap((c) => c.cars).find((c) => c.sig === 1 && c.photos[0]) ?? chapters.flatMap((c) => c.cars).find((c) => c.photos[0]);
   const contents = chapters.map((c, i) => `<li><button type="button" class="contents-link" data-chapter="${i}"><span>${i + 1}</span><span>${esc(c.title)}</span><span>${c.cars.length}</span></button></li>`).join("");
   const pages = [
-    { cls: "page-endpaper", html: "" },
+    { cls: "page-endpaper page-absent", html: "" },
     { cls: "page-cover", html: `${heroCar ? `<img alt="" ${imgAttrs(heroCar.photos[0], "(max-width: 900px) 100vw, 50vw")}><p class="credit cover-credit">${credit(heroCar.photos[0])}</p>` : ""}<div class="jacket"><p>Car Explorer Library</p><h1>${esc(title)}</h1><p>${count} ${count === 1 ? "car" : "cars"}</p></div>` },
     { cls: "page-endpaper", html: "" },
     { cls: "page-title", html: `<h2>${esc(title)}</h2>${introText ? `<p class="intro">${esc(introText.blurb)}</p><p class="source"><a href="${esc(introText.source)}" target="_blank" rel="noopener">From Wikipedia</a></p>` : ""}<ol class="contents">${contents}</ol>` },
@@ -191,9 +217,28 @@ export function buildPages(title, chapters, introText, count) {
 const FIT_STEPS = [1, 0.94, 0.88];
 const FIT_STEPS_TRIMMED = [1, 0.94, 0.88, 0.82, 0.76];
 
+// A decade can hold two hundred cars. The chapter page names as many as it has room for and counts the rest.
+function trimList(list) {
+  const page = list.closest(".page");
+  list.querySelector(".chapter-more")?.remove();
+  const items = [...list.children];
+  for (const li of items) li.hidden = false;
+  const fits = () => list.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom - parseFloat(getComputedStyle(page).paddingBottom) + 0.5 && page.scrollHeight <= page.clientHeight;
+  if (fits()) return;
+  const more = document.createElement("li");
+  more.className = "chapter-more";
+  list.append(more);
+  for (let shown = items.length - 1; shown >= 0; shown--) {
+    items[shown].hidden = true;
+    more.textContent = `and ${items.length - shown} more`;
+    if (fits()) break;
+  }
+}
+
 // Shrink a page's text until it fits. Readable text beats extras, so the spec table and small second photo go
 // before the type gets tiny. If it still overflows, the page scrolls, so nothing is cut off.
 export function fitText(root) {
+  root.querySelectorAll(".page-chapter .chapter-list").forEach(trimList);
   for (const fit of root.querySelectorAll(".fit")) {
     const box = fit.parentElement;
     const extras = fit.querySelectorAll(".inset, .specs");

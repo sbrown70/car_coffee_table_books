@@ -21,6 +21,11 @@
 [data-palette="usa"] { --cloth: #efeae0; --cloth-ink: #14306b; --accent: #14306b; }
 [data-palette="japan"] { --cloth: #f1ebdd; --cloth-ink: #b4161b; --accent: #b4161b; }
 [data-palette="ink"] { --cloth: #26221e; --cloth-ink: #e9dfc9; --accent: #8d1f14; }
+[data-cloth="tan"] { --cloth: #7a5230; --cloth-ink: #f6ead2; --accent: #7a4a22; }
+[data-cloth="slate"] { --cloth: #44566a; --cloth-ink: #eef0ee; --accent: #3a4c60; }
+[data-cloth="plum"] { --cloth: #4d2440; --cloth-ink: #f0dfe4; --accent: #5c2a4c; }
+[data-cloth="ochre"] { --cloth: #b98a34; --cloth-ink: #1c150a; --accent: #7a5510; }
+[data-cloth="teal"] { --cloth: #1d5a60; --cloth-ink: #e8f0e6; --accent: #1d5a60; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
@@ -30,6 +35,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 a { color: inherit; }
 :focus-visible { outline: 2px solid #e8c37a; outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Bodoni's hairlines all but vanish on screen, taking the diagonals of 4 and the slash with them. A fine stroke
+   holds them without changing the letterforms or the line lengths. */
+h1, h2, .car-years, .plate span, .spine-title { -webkit-text-stroke: .022em currentColor; }
 
 /* Library */
 .library { max-width: 1240px; margin: 0 auto; padding: clamp(28px, 6vh, 72px) 16px 48px; }
@@ -49,6 +58,12 @@ a { color: inherit; }
 .spine:hover, .spine:focus-visible { transform: translateY(-14px); }
 .spine-title { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); writing-mode: vertical-rl; font: 600 19px/1 var(--display); white-space: nowrap; }
 .spine-count { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font: 500 13px/1 var(--label); letter-spacing: .08em; }
+.shelf { --fade-left: 0px; --fade-right: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent); }
+.shelf.more-left { --fade-left: 56px; }
+.shelf.more-right { --fade-right: 56px; }
+.shelf-nav { position: relative; z-index: 1; display: flex; justify-content: flex-end; gap: 8px; margin-bottom: -16px; }
+.shelf-nav button { width: 34px; height: 34px; padding: 0 0 4px; font: 400 28px/1 var(--display); color: #cdb78b; border: 1px solid #6d6355; border-radius: 50%; }
+.shelf-nav button:disabled { opacity: .3; cursor: default; }
 .plank { height: 18px; background: linear-gradient(#7d5937, var(--plank) 45%, #3d2a1a); box-shadow: 0 14px 24px rgba(0,0,0,.5); }
 
 /* Reader */
@@ -71,6 +86,10 @@ button.chip:hover::after { content: " \00d7"; }
 .turn:disabled { visibility: hidden; }
 .turn:focus { outline: none; }
 .turn:focus-visible::before { outline: 2px solid #e8c37a; outline-offset: 6px; }
+/* Before the cover is opened there is only the cover, set in the middle. */
+.book { transition: transform .72s cubic-bezier(.45,.05,.3,1); }
+.book-closed { transform: translateX(-25%); }
+.page-absent { visibility: hidden; }
 .fit { display: flex; flex-direction: column; min-height: 100%; }
 .fit-scroll { overflow-y: auto !important; }
 
@@ -137,6 +156,8 @@ button.chip:hover::after { content: " \00d7"; }
 .uncited { font: 400 clamp(10px, 1.6cqw, 12px)/1.2 var(--label) !important; color: var(--ink-soft); margin-top: 2px !important; }
 .specs, .signals { margin: .5em 0 0; font-size: clamp(10px, 2cqw, 16px); }
 .specs > div, .signals > div { display: grid; grid-template-columns: 7.6em 1fr; gap: .6em; padding: .28em 0; border-top: 1px solid var(--rule); }
+.signals > div { grid-template-columns: 10.2em 1fr; }
+.signals dt { white-space: nowrap; letter-spacing: .08em; }
 dt { font: 600 1em/1.25 var(--label); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
 dd { margin: 0; line-height: 1.25; font-family: var(--label); letter-spacing: .02em; }
 .source { font: 400 clamp(10px, 1.7cqw, 14px)/1.25 var(--label); color: var(--ink-soft); margin: .6em 0 0; }
@@ -173,7 +194,7 @@ dd { margin: 0; line-height: 1.25; font-family: var(--label); letter-spacing: .0
 /* Phone: the book becomes one long scroll */
 @media (max-width: 900px) {
   .stage { display: block; place-items: normal; padding: 0 0 32px; perspective: none; }
-  .book { display: block; width: auto; height: auto; filter: none; }
+  .book { display: block; width: auto; height: auto; filter: none; transform: none; transition: none; }
   .turn { display: none; }
   .toolbar { padding: 10px 16px; }
   .position { display: none; }
@@ -188,7 +209,6 @@ dd { margin: 0; line-height: 1.25; font-family: var(--label); letter-spacing: .0
   .cover-credit { position: static; transform: none; background: none; color: inherit; padding: 8px 16px 0; }
   .jacket { gap: 28px; padding: 24px 16px; }
   .page-title, .page-chapter, .page-colophon, .page-text { padding: 28px 16px; }
-  .page-chapter { min-height: 60vh; }
   .chapter-list { margin-top: 24px; }
   .car-name { font-size: 34px; }
   .blurb { font-size: 17px; }
@@ -203,7 +223,13 @@ dd { margin: 0; line-height: 1.25; font-family: var(--label); letter-spacing: .0
   .page-wide .car-name, .page-compact .car-name { font-size: 34px; }
   .page-wide .blurb, .page-compact .blurb { font-size: 17px; }
   .page-compact > .plate { position: relative; height: 40vw; }
+  /* A plate has no photo to give it height. */
+  .page-photo .plate { position: relative; min-height: 66vw; }
+  /* A landscape car is two pages in a wide book but one card here. */
+  .book .page-wide-left { margin-bottom: 0; }
+  .page-wide-left .wide-text { padding-bottom: 0; }
+  .page-wide-right .wide-text { padding-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spine { transition: none; }
+  .spine, .book { transition: none; }
 }
